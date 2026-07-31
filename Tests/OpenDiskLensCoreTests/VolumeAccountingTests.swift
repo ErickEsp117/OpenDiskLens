@@ -39,11 +39,17 @@ struct VolumeAccountingTests {
         }
         #expect(sibling.totalBytes == root.totalBytes)
         // Free space is shared but not reported byte-identically — each volume can
-        // hold a small reserve of its own (measured here: a ~2 MB spread on a 714 GB
-        // container). Within a fraction of a percent is what "shared" means in
-        // practice; equality would be the wrong assertion.
+        // hold a small reserve of its own. Measured: a ~2 MB spread on a 714 GB
+        // container here, and ~210 MB on the 103 GB container of a GitHub Actions
+        // macOS runner. The tolerance is 1% rather than the 0.1% first written,
+        // which was calibrated on one machine and failed on the runner.
+        //
+        // 1% is still a decisive assertion. Were free space per-volume rather than
+        // container-wide, the spread would track the difference in `used` between
+        // the two volumes — tens of GB, i.e. a third of the free space, not a
+        // fraction of a percent.
         let spread = abs(sibling.freeBytes - root.freeBytes)
-        #expect(spread * 1000 < root.freeBytes, "free space differs by more than 0.1%")
+        #expect(spread * 100 < root.freeBytes, "free space differs by more than 1%")
         // Used, by contrast, differs by orders of magnitude between volumes.
         #expect(sibling.usedBytes != root.usedBytes)
     }
