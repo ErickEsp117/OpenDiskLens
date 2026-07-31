@@ -1,0 +1,32 @@
+# SwiftPM
+.build/
+.swiftpm/
+
+# Hand-assembled .app bundle (see scripts/bundle.sh)
+build/
+
+# Diagnostic output written to $HOME by OPENDISKLENS_DIAG, and any copy that
+# lands in the working tree.
+opendisklens-diag.txt
+opendisklens-geo.txt
+opendisklens-window*.png
+
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Xcode — this project builds without it, but contributors may have it installed
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Claude Code local overrides (CLAUDE.md itself IS tracked)
+.claude/settings.local.json

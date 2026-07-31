@@ -1,0 +1,9 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/ErickEsp117/OpenDiskLens/security/advisories/new
+    about: >
+      Anything where OpenDiskLens touched a file it should not have. Please report privately, not as a public issue.
+  - name: Questions and ideas
+    url: https://github.com/ErickEsp117/OpenDiskLens/discussions
+    about: For usage questions and open-ended ideas, before they are a concrete feature request.

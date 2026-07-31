@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest something OpenDiskLens should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please check the out-of-scope list first.** RAM cleaners, maintenance scripts, antimalware,
+        permanent/secure delete, emptying the Trash on the user's behalf, and any "one-click smart cleanup" are
+        permanently out of scope. That list is a standing contract, not a backlog — requests for those will be
+        closed. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What can you not find out, or not act on, today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like it to do
+    validations:
+      required: true
+
+  - type: textarea
+    id: safety
+    attributes:
+      label: Does this involve deleting or modifying files?
+      description: >
+        If so, say how it stays reversible. The project's central invariant is that the engine may be wrong about a
+        size but never about a deletion — everything goes to the Trash.
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: I have read the out-of-scope list and this is not on it.
+          required: true
+        - label: This does not require a third-party dependency.
+          required: true

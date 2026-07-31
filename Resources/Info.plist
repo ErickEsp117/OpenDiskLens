@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Identity. The CFBundleIdentifier is what makes this app addable to the
+	     Full Disk Access list at all; a bare binary cannot be granted TCC. -->
+	<key>CFBundleIdentifier</key>
+	<string>com.erickesp.opendisklens</string>
+	<key>CFBundleExecutable</key>
+	<string>OpenDiskLens</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleName</key>
+	<string>OpenDiskLens</string>
+	<key>CFBundleDisplayName</key>
+	<string>OpenDiskLens</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>MacOSX</string>
+	</array>
+
+	<!-- .icns only: actool is a non-functional shim without Xcode, so an
+	     asset catalog (and therefore CFBundleIconName) is unreachable. -->
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026 Erick Espinoza.</string>
+
+	<!-- A tool that moves files to the Trash must not be SIGKILLed mid-write.
+	     The real mechanism is programmatic (disableSuddenTermination around
+	     destructive work); these keys document the intent. -->
+	<key>NSSupportsSuddenTermination</key>
+	<false/>
+	<key>NSSupportsAutomaticTermination</key>
+	<false/>
+
+	<!-- These do NOT gate Full Disk Access — FDA never prompts. They only
+	     replace the generic system wording in the per-folder prompts. -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>OpenDiskLens needs access to your Desktop to measure what it is using.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>OpenDiskLens needs access to your Documents to measure what it is using.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>OpenDiskLens needs access to your Downloads to measure what it is using.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>OpenDiskLens needs access to removable volumes to analyze their contents.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>OpenDiskLens needs access to network volumes to analyze their contents.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>OpenDiskLens needs access to cloud-synced folders to report their local size.</string>
+</dict>
+</plist>

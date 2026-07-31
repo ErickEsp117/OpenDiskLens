@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # macOS only by design: the scan engine is built on getattrlistbulk and the
+    # uninstaller on macOS bundle/TCC semantics. There is no Linux target.
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Package.swift declares swift-tools-version 6.2. If the runner image ever
+      # ships an older default toolchain, pin an Xcode here rather than lowering
+      # the tools version.
+      - name: Toolchain
+        run: |
+          swift --version
+          xcodebuild -version || true
+
+      - name: Build (release)
+        run: swift build -c release
+
+      # The Makefile only adds the Command Line Tools framework flags when that
+      # directory actually exists, so this works on a runner with full Xcode too.
+      - name: Test
+        run: make test
+
+      - name: Assemble the .app bundle
+        run: make bundle
+
+      # Ad-hoc signed on CI — there is no "OpenDiskLens Dev" identity here, and
+      # none is needed to check that the bundle is well-formed and within budget.
+      - name: Verify signature and size budget
+        run: make verify
+
+      - name: Smoke-test the headless CLI
+        run: |
+          .build/release/opendisklens-scan "$RUNNER_TEMP" --top 5
+          .build/release/opendisklens-scan --selftest-trash
