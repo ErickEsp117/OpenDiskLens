@@ -32,6 +32,11 @@ It moves things to the Trash. Never anything else.
 
 > The engine is allowed to be wrong about a size. It is never allowed to be wrong about a deletion.
 
+**It asks for Full Disk Access, so it owes you an explanation.** Nothing leaves your machine — there is no
+networking code in the app at all, no telemetry, and no third-party dependencies. It writes nothing to your disk by
+default. [`PRIVACY.md`](PRIVACY.md) spells out what it can see, what it does with it, and the commands to verify
+every one of those claims yourself.
+
 ## What it does
 
 | | |
@@ -52,8 +57,8 @@ It moves things to the Trash. Never anything else.
 <img src="docs/screenshots/apps.png" alt="Applications pane listing installed apps by size, badged as running or electron" width="85%">
 </div>
 
-<sub>Regenerate with `make screenshots`. The Biggest Files pane deliberately points at `~/Downloads` rather than
-`$HOME`, so real personal filenames never end up in a public git history.</sub>
+<sub>Regenerate with `make screenshots`. The Biggest Files pane deliberately points at `/Applications` rather than a
+home folder, so real personal filenames never end up in a public git history.</sub>
 
 ## Install
 
@@ -195,6 +200,11 @@ condensed for AI agents.
 RAM cleaners, maintenance scripts, antimalware, permanent/secure delete, emptying the Trash on your behalf, and any
 "one-click smart cleanup". **This list is a standing contract, not a backlog.**
 
+## Privacy and security
+
+- [`PRIVACY.md`](PRIVACY.md) — what the app can see, what it does with it, and how to verify that yourself.
+- [`SECURITY.md`](SECURITY.md) — reporting a vulnerability, privately.
+
 ## Contributing
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md). Security issues go through [`SECURITY.md`](SECURITY.md) — privately,
@@ -202,4 +212,4 @@ not as a public issue.
 
 ## License
 
-[MIT](LICENSE) © 2026 Erick Espinoza Canche
+[MIT](LICENSE) © 2026 Erick Espinoza

@@ -12,8 +12,13 @@
 # PRIVACY: the "Biggest Files" pane prints real filenames and their paths. Run
 # against $HOME and it will happily photograph chat databases, personal photos
 # and documents into a picture that then lives forever in a public git history.
-# It is pointed at ~/Downloads here for that reason. Review every regenerated
-# image before committing it.
+# It is pointed at /Applications here for that reason.
+#
+# The Explorer pane still scans $HOME, because a real home-folder breakdown is
+# the whole point of that screenshot. Its breadcrumb shows the account name —
+# check the committed image and redact it if yours is identifying.
+#
+# Review every regenerated image before committing it.
 #
 # Usage:  make screenshots        (or)  ./scripts/capture-screenshots.sh [pane ...]
 set -euo pipefail
@@ -34,9 +39,11 @@ fi
 # because macOS still ships bash 3.2 and `declare -A` does not exist there.
 pane_root() {
   case "$1" in
-    # A folder full of installers and disk images makes the point without
-    # publishing anyone's private filenames.
-    biggest) echo "$HOME/Downloads" ;;
+    # /Applications rather than a home folder: this pane prints real filenames,
+    # and app bundles are the one large-file population that is identical on
+    # every Mac and personal to nobody. ~/Downloads was tried first and still
+    # leaked coursework and personal documents into the committed image.
+    biggest) echo "/Applications" ;;
     *)       echo "$HOME" ;;
   esac
 }

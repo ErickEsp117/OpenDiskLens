@@ -3,6 +3,9 @@
 OpenDiskLens runs with Full Disk Access and can move files to the Trash, including — behind an explicit
 authorization prompt — root-owned files. Bugs in this class of tool destroy data. Reports are taken seriously.
 
+For what the app can see and what it does with it — including how to verify that nothing leaves your machine —
+see [`PRIVACY.md`](PRIVACY.md).
+
 ## Reporting a vulnerability
 
 **Please do not open a public issue for a security bug.**

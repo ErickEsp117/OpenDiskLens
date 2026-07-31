@@ -25,6 +25,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - MIT license, contribution guide, security policy, code of conduct, issue and pull-request templates, and a GitHub
   Actions CI workflow that builds, tests, bundles and smoke-tests the CLI on macOS.
+- `PRIVACY.md` — what the app can see with Full Disk Access, what it reads file contents for (duplicate hashing and
+  thumbnails, both local), what it writes (nothing by default), how the elevated removal path is constrained, and
+  the commands to verify each claim. Written because asking for the broadest file permission macOS grants and
+  answering "trust me" is not good enough.
 - `CLAUDE.md`, documenting the measured toolchain constraints and the safety invariants for AI agents working in
   the repository.
 - `make screenshots` and `scripts/capture-screenshots.sh`, which regenerate the README images from the real running

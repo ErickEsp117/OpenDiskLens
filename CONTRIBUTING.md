@@ -84,7 +84,10 @@ and any "one-click smart cleanup". This is a standing contract, not a backlog. P
 - If you changed the UI, say which of `make run` / `make run-open` you verified with. `make run` inherits the
   terminal's Full Disk Access and hides permission bugs, so UI changes are only "done" after `make run-open`.
 - If you regenerated screenshots, **review each image for private filenames before committing**. `make screenshots`
-  points the Biggest Files pane at `~/Downloads` for exactly this reason.
+  points the Biggest Files pane at `/Applications` for exactly this reason, and the Explorer breadcrumb shows your
+  account name.
+- If your change affects what the app reads, writes, sends, or deletes, update [`PRIVACY.md`](PRIVACY.md) in the
+  same PR. Every claim in it is meant to be verifiable with the commands it lists.
 
 ## Reporting bugs
 
