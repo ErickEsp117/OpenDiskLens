@@ -131,6 +131,24 @@ struct SmartListsTests {
         // And OpenDiskLens must never offer to empty the Trash itself.
         let trash = Categories.all.first { $0.title == "Trash" }
         #expect(trash?.consequence.contains("yourself") == true)
+
+        // The Developer pane filters on `audience`, so a miscategorised entry does
+        // not fail loudly — it just silently stops appearing. Pin the ones whose
+        // placement the pane depends on.
+        for title in ["Xcode derived data", "Gradle & Maven caches", "Homebrew cache",
+                      "pip cache", "Dart & Flutter package cache", "Cargo registry",
+                      "Go module cache", "CocoaPods cache"] {
+            let category = Categories.all.first { $0.title == title }
+            #expect(category?.audience == .developer, "\(title) must be developer junk")
+        }
+        for title in ["Trash", "iOS device backups"] {
+            let category = Categories.all.first { $0.title == title }
+            #expect(category?.audience == .general, "\(title) is not developer junk")
+        }
+        // Titles are the catalog's identity (`CleanCategory.id`), so a duplicate
+        // would make two entries collide in any dictionary keyed by finding.
+        #expect(Set(Categories.all.map(\.title)).count == Categories.all.count,
+                "duplicate category title")
     }
 
     @Test("categories are measured from the scan, and nested matches counted once")

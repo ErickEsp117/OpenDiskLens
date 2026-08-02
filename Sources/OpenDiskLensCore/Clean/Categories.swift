@@ -20,6 +20,19 @@ public enum CleanRisk: Int, Sendable, Comparable, CaseIterable {
     }
 }
 
+/// Who a category is for.
+///
+/// Exists so the Developer pane can show developer junk without inventing a
+/// second catalog that drifts from this one. Every entry declares it, and the
+/// catalog test enforces that — an untagged entry would silently vanish from
+/// both audiences.
+public enum CleanAudience: Sendable, Hashable, CaseIterable {
+    /// Produced by a toolchain: build outputs, package caches, SDKs.
+    case developer
+    /// Everyone accumulates these.
+    case general
+}
+
 /// A kind of known junk, with an honest account of the cost of deleting it.
 public struct CleanCategory: Sendable, Identifiable, Hashable {
     public var id: String { title }
@@ -35,6 +48,7 @@ public struct CleanCategory: Sendable, Identifiable, Hashable {
     public let fileKinds: [FileKind]
     /// Home-relative directories that `fileKinds` is restricted to.
     public let withinPaths: [String]
+    public let audience: CleanAudience
     public let risk: CleanRisk
     /// What the user loses. Written to be read aloud in a confirmation sheet.
     public let consequence: String
@@ -64,6 +78,7 @@ public struct Categories: Sendable {
             paths: ["Library/Caches"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .general,
             risk: .review,
             consequence: "Apps rebuild these on next launch. Some will re-download "
                 + "content, and a few store things like offline maps here."),
@@ -73,6 +88,7 @@ public struct Categories: Sendable {
             paths: ["Library/Developer/Xcode/DerivedData"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .safe,
             consequence: "Build products and indexes. Xcode regenerates them; your next "
                 + "build is slower."),
@@ -83,6 +99,7 @@ public struct Categories: Sendable {
                     "Library/Developer/Xcode/watchOS DeviceSupport"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .safe,
             consequence: "Symbol caches per iOS version. Re-downloaded when you next "
                 + "attach a device on that version."),
@@ -93,6 +110,7 @@ public struct Categories: Sendable {
                     "Library/Developer/CoreSimulator/Caches"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .review,
             consequence: "Deletes simulator contents: installed apps, their data, and "
                 + "anything you set up inside a simulator."),
@@ -102,6 +120,7 @@ public struct Categories: Sendable {
             paths: [".android/avd", ".android/cache", "Library/Android/sdk/system-images"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .review,
             consequence: "Emulator images and their state. Re-downloaded through Android "
                 + "Studio; any data inside an emulator is gone."),
@@ -111,6 +130,7 @@ public struct Categories: Sendable {
             paths: [".gradle/caches", ".gradle/daemon", ".m2/repository"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .safe,
             consequence: "Downloaded dependencies. Your next build re-fetches them."),
 
@@ -120,6 +140,7 @@ public struct Categories: Sendable {
                     ".yarn/cache", ".bun/install/cache"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .safe,
             consequence: "Package tarballs. Re-downloaded on the next install."),
 
@@ -128,6 +149,7 @@ public struct Categories: Sendable {
             paths: [],
             directoryNames: ["node_modules"],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .review,
             consequence: "Restored by `npm install` in each project — but only if that "
                 + "project still has a lockfile and network access."),
@@ -137,14 +159,67 @@ public struct Categories: Sendable {
             paths: ["Library/Caches/Homebrew"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .safe,
             consequence: "Downloaded bottles. `brew` re-fetches them when needed."),
+
+        CleanCategory(
+            title: "CocoaPods cache",
+            paths: ["Library/Caches/CocoaPods", ".cocoapods/repos"],
+            directoryNames: [],
+            fileKinds: [], withinPaths: [],
+            audience: .developer,
+            risk: .safe,
+            consequence: "Downloaded pod sources and the spec repo. `pod install` "
+                + "re-fetches them, which on a cold cache is a long clone."),
+
+        CleanCategory(
+            title: "pip cache",
+            paths: ["Library/Caches/pip"],
+            directoryNames: [],
+            fileKinds: [], withinPaths: [],
+            audience: .developer,
+            risk: .safe,
+            consequence: "Downloaded wheels. pip re-fetches them, and rebuilds any "
+                + "package that has no wheel for your Python version."),
+
+        CleanCategory(
+            title: "Dart & Flutter package cache",
+            paths: [".pub-cache"],
+            directoryNames: [],
+            fileKinds: [], withinPaths: [],
+            audience: .developer,
+            risk: .safe,
+            consequence: "Downloaded pub packages shared by every Flutter project. "
+                + "`pub get` re-fetches them on the next build."),
+
+        CleanCategory(
+            title: "Cargo registry",
+            paths: [".cargo/registry"],
+            directoryNames: [],
+            fileKinds: [], withinPaths: [],
+            audience: .developer,
+            risk: .safe,
+            consequence: "Downloaded crate sources shared by every Rust project. "
+                + "`cargo build` re-fetches them."),
+
+        CleanCategory(
+            title: "Go module cache",
+            paths: ["go/pkg/mod"],
+            directoryNames: [],
+            fileKinds: [], withinPaths: [],
+            audience: .developer,
+            risk: .safe,
+            consequence: "Downloaded modules shared by every Go project. `go build` "
+                + "re-fetches them. Note the cache is written read-only, so a manual "
+                + "`rm -rf` fails where moving it to the Trash does not."),
 
         CleanCategory(
             title: "Ollama models",
             paths: [".ollama/models"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .review,
             consequence: "Local LLM weights. Removing them means re-downloading many "
                 + "gigabytes per model."),
@@ -155,6 +230,7 @@ public struct Categories: Sendable {
                     ".docker/desktop/vms"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .developer,
             risk: .risky,
             consequence: "The Docker VM disk: images, volumes, and any data your "
                 + "containers stored. Named volumes are not backed up anywhere else."),
@@ -164,6 +240,7 @@ public struct Categories: Sendable {
             paths: ["Library/Application Support/MobileSync/Backup"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .general,
             risk: .risky,
             consequence: "Local backups of iPhones and iPads. For a device that is lost, "
                 + "broken, or not in iCloud, this is the only copy that exists."),
@@ -173,6 +250,7 @@ public struct Categories: Sendable {
             paths: [".Trash"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .general,
             risk: .review,
             consequence: "Emptying the Trash is permanent. OpenDiskLens will not do it for "
                 + "you — open the Trash and empty it yourself."),
@@ -182,6 +260,7 @@ public struct Categories: Sendable {
             paths: ["Library/Logs"],
             directoryNames: [],
             fileKinds: [], withinPaths: [],
+            audience: .general,
             risk: .safe,
             consequence: "Diagnostic logs. Losing them only matters if you are "
                 + "mid-way through debugging something."),
@@ -191,13 +270,26 @@ public struct Categories: Sendable {
             paths: [],
             directoryNames: [],
             fileKinds: [.diskImage, .archive], withinPaths: ["Downloads", "Desktop"],
+            audience: .general,
             risk: .review,
             consequence: "Finished installers you are unlikely to need again. Check for "
                 + "anything you cannot re-download."),
     ]
 
     let result: ScanResult
-    public init(_ result: ScanResult) { self.result = result }
+    /// The catalog to match against. Overridable so tests can pin nesting and
+    /// path-rule behaviour to a fixture instead of to whatever happens to exist
+    /// in the home directory of the machine running them.
+    let catalog: [CleanCategory]
+
+    public init(_ result: ScanResult) {
+        self.init(result, catalog: Self.all)
+    }
+
+    init(_ result: ScanResult, catalog: [CleanCategory]) {
+        self.result = result
+        self.catalog = catalog
+    }
 
     /// Which categories are actually present, with real sizes from the scan.
     ///
@@ -211,7 +303,7 @@ public struct Categories: Sendable {
 
         // Absolute path -> node, for the path-based entries.
         var wanted: [String: (category: Int, node: Int32?)] = [:]
-        for (index, category) in Self.all.enumerated() {
+        for (index, category) in catalog.enumerated() {
             for relative in category.paths {
                 let absolute = relative.hasPrefix("/")
                     ? relative
@@ -230,25 +322,42 @@ public struct Categories: Sendable {
             byCategory[index] = entry
         }
 
-        // One pass. Directory-name matches skip anything already inside a match, so
+        // One pass. Every match skips anything already inside another match, so
         // nested node_modules are not counted twice.
-        var skipUnder: [Int32] = []
+        //
+        // The guard applies to path rules as well as name rules, and that is not
+        // symmetry for its own sake: the catalog genuinely nests. `Library/Caches`
+        // contains `Library/Caches/Homebrew`, so counting both made the totals sum
+        // to more than the disk holds — measured on a real ~/Library scan as
+        // 10.55 GB of "User caches" that already included 2.09 GB of Homebrew and
+        // 582 MB of npm. The outer entry wins because it is what a user would
+        // actually remove.
+        // A Set, not an array: the guard now runs on both branches, and a home
+        // directory with hundreds of node_modules made the old linear `contains`
+        // cost O(depth x matches) on every candidate.
+        var skipUnder: Set<Int32> = []
 
+        // Rebuilt from the *canonical* root, because `wanted` is keyed on canonical
+        // paths. Passing `result.rootPath` here instead made every path rule miss
+        // whenever the scan root was reached through a symlink — `/var/folders/…`
+        // never matches a key spelled `/private/var/folders/…`, and the category
+        // simply failed to appear rather than failing loudly.
         for node in 0..<Int32(arena.count) where arena.isDirectory(node) {
-            let path = node == 0 ? root : arena.path(node, root: result.rootPath)
+            let path = node == 0 ? root : arena.path(node, root: root)
 
             if let hit = wanted[path] {
+                guard !isDescendant(node, of: skipUnder, arena: arena) else { continue }
                 add(hit.category, node: node, path: path, bytes: arena.onDisk(node))
-                skipUnder.append(node)
+                skipUnder.insert(node)
                 continue
             }
 
             let name = arena.name(node)
-            for (index, category) in Self.all.enumerated()
+            for (index, category) in catalog.enumerated()
             where category.directoryNames.contains(name) {
                 guard !isDescendant(node, of: skipUnder, arena: arena) else { continue }
                 add(index, node: node, path: path, bytes: arena.onDisk(node))
-                skipUnder.append(node)
+                skipUnder.insert(node)
                 break
             }
         }
@@ -256,7 +365,7 @@ public struct Categories: Sendable {
         // File-kind rules, restricted to their declared directories. Evaluated in
         // one pass over files, after the directory pass above.
         let kindRules: [(index: Int, kinds: Set<FileKind>, roots: [String])] =
-            Self.all.enumerated().compactMap { index, category in
+            catalog.enumerated().compactMap { index, category in
                 guard !category.fileKinds.isEmpty else { return nil }
                 let roots = category.withinPaths.map {
                     Trasher.canonicalPath($0.hasPrefix("/") ? $0 : home + "/" + $0) + "/"
@@ -268,7 +377,8 @@ public struct Categories: Sendable {
             for node in 1..<Int32(arena.count) where !arena.isDirectory(node) {
                 let kind = FileKind(path: arena.name(node))
                 guard kindRules.contains(where: { $0.kinds.contains(kind) }) else { continue }
-                let path = arena.path(node, root: result.rootPath)
+                // Canonical root, for the same reason as the directory pass above.
+                let path = arena.path(node, root: root)
                 for rule in kindRules where rule.kinds.contains(kind) {
                     guard rule.roots.contains(where: { path.hasPrefix($0) }) else { continue }
                     add(rule.index, node: node, path: path, bytes: arena.onDisk(node))
@@ -279,14 +389,14 @@ public struct Categories: Sendable {
 
         return byCategory.compactMap { index, entry in
             guard entry.bytes > 0 else { return nil }
-            return CategoryFinding(category: Self.all[index], bytes: entry.bytes,
+            return CategoryFinding(category: catalog[index], bytes: entry.bytes,
                                    nodes: entry.nodes, paths: entry.paths)
         }
         .sorted { $0.bytes > $1.bytes }
     }
 
     /// Walks parents to see whether `node` sits inside an already-counted match.
-    private func isDescendant(_ node: Int32, of ancestors: [Int32], arena: NodeArena) -> Bool {
+    private func isDescendant(_ node: Int32, of ancestors: Set<Int32>, arena: NodeArena) -> Bool {
         guard !ancestors.isEmpty else { return false }
         var current = node
         while current > 0 {
