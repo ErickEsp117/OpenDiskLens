@@ -57,6 +57,13 @@ public struct OpenDiskLensRootApp: App {
                     .keyboardShortcut("r")
                 Button("Choose Folder…") { chooseFolder() }
                     .keyboardShortcut("o")
+                if !state.availableVolumes.isEmpty {
+                    Menu("Scan Volume") {
+                        ForEach(state.availableVolumes) { volume in
+                            Button(volume.displayName) { state.startScan(path: volume.mountPoint) }
+                        }
+                    }
+                }
                 Divider()
                 Button("Stop") { state.cancelScan() }
                     .keyboardShortcut(".", modifiers: .command)
@@ -157,6 +164,12 @@ struct MainWindow: View {
             ExplorerView(state: state)
         case .apps:
             AppsView(state: state)
+        case .volumes:
+            VolumesView(state: state)
+        case .duplicates:
+            DuplicatesView(state: state)
+        case .developer:
+            DeveloperView(state: state)
         case .queue:
             RemovalQueueView(state: state)
         case .biggestFiles:
@@ -225,6 +238,25 @@ struct EmptyStateView: View {
             Button("Scan Home Folder") { state.startScan(path: NSHomeDirectory()) }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+
+            let otherVolumes = state.availableVolumes.filter { $0.mountPoint != "/" }
+            if !otherVolumes.isEmpty {
+                VStack(spacing: 8) {
+                    Text("Or scan a connected volume")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    ForEach(otherVolumes) { volume in
+                        Button {
+                            state.startScan(path: volume.mountPoint)
+                        } label: {
+                            Label(
+                                "\(volume.displayName) — \(ByteFormat.string(volume.freeBytes)) free",
+                                systemImage: "externaldrive")
+                        }
+                    }
+                }
+                .padding(.top, 4)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

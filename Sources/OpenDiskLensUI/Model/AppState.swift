@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import Observation
 import OpenDiskLensCore
 
@@ -19,14 +20,17 @@ nonisolated final class CancelFlag: @unchecked Sendable {
 
 /// What the window is currently showing.
 enum Pane: Hashable, CaseIterable {
-    case explorer, biggestFiles, byKind, apps, queue
+    case explorer, biggestFiles, byKind, duplicates, developer, apps, volumes, queue
 
     var title: String {
         switch self {
         case .explorer: "Explorer"
         case .biggestFiles: "Biggest Files"
         case .byKind: "By Kind"
+        case .duplicates: "Duplicates"
+        case .developer: "Developer"
         case .apps: "Applications"
+        case .volumes: "Volumes"
         case .queue: "Removal Queue"
         }
     }
@@ -35,7 +39,10 @@ enum Pane: Hashable, CaseIterable {
         case .explorer: "chart.pie"
         case .biggestFiles: "arrow.up.arrow.down"
         case .byKind: "square.grid.2x2"
+        case .duplicates: "doc.on.doc"
+        case .developer: "hammer"
         case .apps: "app.badge"
+        case .volumes: "externaldrive"
         case .queue: "trash"
         }
     }
@@ -78,6 +85,36 @@ final class AppState {
     var fdaStatus: FullDiskAccessStatus = .notBundled
     var scanRoot: String = NSHomeDirectory()
 
+    /// Mounted volumes worth offering as a scan target: real, distinct, browsable
+    /// filesystems — the same filter `VolumeBreakdown` uses to decide what counts
+    /// as "another volume", so an external drive shows up here and a network share
+    /// or a hidden system volume like `/Volumes/Data` does not.
+    var availableVolumes: [MountInfo] = []
+    private var volumeObservers: [NSObjectProtocol] = []
+
+    /// "Where did the space go" for the scanned volume, computed once per scan.
+    ///
+    /// Not derived in a view body: `VolumeAccounting.breakdown` shells out to
+    /// `tmutil` for the snapshot count, and a process launch per render is not
+    /// something a scroll should pay for.
+    var breakdown: VolumeBreakdown?
+
+    // MARK: - Developer artifacts
+
+    var devProjects: [DevProject] = []
+    var devCaches: [CategoryFinding] = []
+    var isLoadingDevArtifacts = false
+    private var devArtifactsAreStale = true
+
+    // MARK: - Duplicates
+
+    var duplicateGroups: [DuplicateGroup] = []
+    var isFindingDuplicates = false
+    var duplicateProgress: DuplicateProgress?
+    /// True until duplicates have been computed for the scan currently on screen.
+    private var duplicatesAreStale = true
+    private var duplicateCancelFlag: CancelFlag?
+
     // MARK: - Applications and removal
 
     var apps: [InstalledApp] = []
@@ -98,6 +135,8 @@ final class AppState {
 
     init() {
         recheckPermissions()
+        refreshVolumes()
+        observeVolumeChanges()
         // Diagnostic runs must not depend on a view's .task firing — measured, it
         // did not — so the scan is kicked off from here instead.
         if Diagnostics.isEnabled {
@@ -107,8 +146,39 @@ final class AppState {
         }
     }
 
+    // `isolated deinit` (SE-0371): the class is `@MainActor`, and this needs to
+    // touch `volumeObservers` synchronously without the `nonisolated(unsafe)`
+    // escape hatch.
+    isolated deinit {
+        let center = NSWorkspace.shared.notificationCenter
+        for token in volumeObservers { center.removeObserver(token) }
+    }
+
     func recheckPermissions() {
         fdaStatus = FullDiskAccess().status()
+    }
+
+    func refreshVolumes() {
+        availableVolumes = VolumeAccounting().mounts()
+            .filter { !$0.isSkippableByDefault }
+            .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+    }
+
+    /// Keeps `availableVolumes` current as drives connect and disconnect, since
+    /// SwiftUI's menu-bar commands are rebuilt only when observed state changes —
+    /// not each time the user opens the menu.
+    private func observeVolumeChanges() {
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [Notification.Name] = [
+            NSWorkspace.didMountNotification,
+            NSWorkspace.didUnmountNotification,
+            NSWorkspace.didRenameVolumeNotification,
+        ]
+        volumeObservers = names.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshVolumes() }
+            }
+        }
     }
 
     // MARK: - Navigation
@@ -179,6 +249,16 @@ final class AppState {
         location.removeAll()
         selection.removeAll()
 
+        // Everything derived from the previous tree is now describing a disk that
+        // no longer matches what is on screen.
+        breakdown = nil
+        duplicateCancelFlag?.cancel()
+        duplicateGroups = []
+        duplicatesAreStale = true
+        devProjects = []
+        devCaches = []
+        devArtifactsAreStale = true
+
         // Built here rather than inline so the @Sendable progress closure captures
         // only a weak reference, and every hop back onto the main actor is explicit.
         let relay: @Sendable (ScanProgressSnapshot) -> Void = { [weak self] snapshot in
@@ -204,11 +284,100 @@ final class AppState {
             Diagnostics.note("phase=.done, dumping")
             Diagnostics.dump(result: scanned, location: self.location,
                              currentNode: self.currentNode)
+            self.breakdown = await Self.onBackground {
+                VolumeAccounting().breakdown(for: scanned)
+            }
         }
     }
 
     func cancelScan() {
         cancelFlag?.cancel()
+    }
+
+    // MARK: - Developer artifacts
+
+    /// Finds regenerable build output and package caches, once per scan.
+    ///
+    /// Off the main actor even though it never touches the disk: it walks every
+    /// node and rebuilds a path per candidate, which on a 575 000-node tree is
+    /// long enough to drop frames if it ran during a view update.
+    func loadDevArtifactsIfNeeded() async {
+        guard let result, devArtifactsAreStale, !isLoadingDevArtifacts else { return }
+        isLoadingDevArtifacts = true
+        let found = await Self.onBackground {
+            let dev = DevArtifacts(result)
+            return (projects: dev.projects(), caches: dev.globalCaches())
+        }
+        devProjects = found.projects
+        devCaches = found.caches
+        devArtifactsAreStale = false
+        isLoadingDevArtifacts = false
+    }
+
+    /// Stages the ticked artifacts. Only artifact directories are ever passed in —
+    /// a project root would take the source with it.
+    func enqueueDevArtifacts(chosen: Set<String>) {
+        enqueue(DevSelection(projects: devProjects, chosen: chosen).removalItems)
+    }
+
+    // MARK: - Duplicates
+
+    /// Finds byte-identical files in the current scan, once per scan.
+    ///
+    /// On demand rather than as part of every scan: stage 3 hashes whole files, so
+    /// on a disk with many same-sized candidates this costs more than the walk did.
+    /// Nobody should pay for it who never opens the pane.
+    func findDuplicatesIfNeeded() async {
+        guard let result, duplicatesAreStale, !isFindingDuplicates else { return }
+
+        isFindingDuplicates = true
+        duplicateProgress = nil
+        let flag = CancelFlag()
+        duplicateCancelFlag = flag
+
+        let relay: @Sendable (DuplicateProgress) -> Void = { [weak self] progress in
+            Task { @MainActor in
+                guard let self, self.isFindingDuplicates else { return }
+                self.duplicateProgress = progress
+            }
+        }
+
+        let groups = await Self.findDuplicates(in: result, flag: flag, onProgress: relay)
+
+        // A cancelled run has partial results; showing them as if they were the
+        // answer would understate what is on disk without ever saying so.
+        if !flag.isCancelled {
+            duplicateGroups = groups
+            duplicatesAreStale = false
+        }
+        duplicateProgress = nil
+        isFindingDuplicates = false
+    }
+
+    func cancelDuplicateSearch() {
+        duplicateCancelFlag?.cancel()
+    }
+
+    /// Stages the ticked copies. The queue rejects nesting and duplicates, so the
+    /// same path arriving from two groups cannot be counted twice.
+    func enqueueDuplicates(chosen: Set<String>) {
+        enqueue(DuplicateSelection(groups: duplicateGroups, chosen: chosen).removalItems)
+    }
+
+    /// Ticks all but one copy in every group, and totals the result.
+    ///
+    /// Off the main actor because both halves are heavy at real sizes: measured on
+    /// a 48 908-group scan, sorting every group and building the 154 327-path set
+    /// took seconds, and running it in the button's action froze the window for
+    /// that whole time with no indication it was working.
+    func selectAllButFirstDuplicate() async -> (chosen: Set<String>,
+                                                summary: DuplicateSelection.Summary) {
+        let groups = duplicateGroups
+        return await Self.onBackground {
+            let chosen = DuplicateSelection.allButFirstCopy(in: groups)
+            let summary = DuplicateSelection(groups: groups, chosen: chosen).summary()
+            return (chosen, summary)
+        }
     }
 
     // MARK: - Applications
@@ -401,6 +570,29 @@ final class AppState {
                 continuation.resume(returning: result)
             }
             thread.name = "com.opendisklens.scan.driver"
+            thread.stackSize = 1 << 20
+            thread.start()
+        }
+    }
+
+    /// Same dedicated-thread treatment as the scan, for the same reason:
+    /// `Duplicates.find` blocks its caller for the whole run while
+    /// `concurrentPerform` fans the hashing out, and every read inside it blocks
+    /// too. That must not happen on the cooperative pool.
+    private nonisolated static func findDuplicates(
+        in result: ScanResult,
+        flag: CancelFlag,
+        onProgress: @escaping @Sendable (DuplicateProgress) -> Void
+    ) async -> [DuplicateGroup] {
+        await withCheckedContinuation { continuation in
+            let thread = Thread {
+                let groups = Duplicates().find(
+                    in: result,
+                    isCancelled: { flag.isCancelled },
+                    onProgress: onProgress)
+                continuation.resume(returning: groups)
+            }
+            thread.name = "com.opendisklens.duplicates.driver"
             thread.stackSize = 1 << 20
             thread.start()
         }

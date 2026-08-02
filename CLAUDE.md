@@ -90,7 +90,7 @@ Any change touching deletion, elevation, or path vetting needs a test that would
 
 `OPENDISKLENS_DIAG=1` dumps what the UI actually received (row counts, arc counts, names, sizes) to
 `~/opendisklens-diag.txt` and writes a PNG of the app's own window to `~/opendisklens-window.png`.
-`OPENDISKLENS_DIAG_PANE=explorer|biggest|kind|apps|queue` picks the pane.
+`OPENDISKLENS_DIAG_PANE=explorer|biggest|kind|duplicates|developer|apps|volumes|queue` picks the pane.
 
 Screenshots have lied here twice. `cacheDisplay` re-renders SwiftUI's layer-backed content badly — it showed tables
 scrolled to the wrong place and materials as flat white. The window-server capture
