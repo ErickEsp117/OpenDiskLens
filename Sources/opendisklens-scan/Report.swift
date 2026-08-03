@@ -71,6 +71,40 @@ enum Report {
         }
     }
 
+    static func devArtifacts(_ result: ScanResult, limit: Int) {
+        let dev = DevArtifacts(result)
+        let projects = dev.projects()
+        if !projects.isEmpty {
+            let total = projects.reduce(Int64(0)) { $0 + $1.bytes }
+            print("")
+            print("developer artifacts: \(projects.count) projects, "
+                  + "\(ByteFormat.string(total)) regenerable")
+            for project in projects.prefix(limit) {
+                // Age of the *source*, not of the artifact: an active project with
+                // an old build is not an abandoned one.
+                let age = project.sourceAgeInDays().map { "\($0)d since edited" }
+                    ?? "age unknown"
+                print("  \(pad(ByteFormat.string(project.bytes), 10))  "
+                      + "\(shorten(project.path))  (\(age))")
+                for artifact in project.artifacts {
+                    print("              \(pad(ByteFormat.string(artifact.bytes), 10))"
+                          + "  \(artifact.kind.directoryName)"
+                          + "  [\(artifact.kind.tool), \(artifact.kind.cost.label)]")
+                }
+            }
+        }
+
+        let caches = dev.globalCaches()
+        guard !caches.isEmpty else { return }
+        print("")
+        print("shared tool caches (every project pays when these go):")
+        let width = caches.map(\.category.title.count).max() ?? 0
+        for cache in caches {
+            let title = cache.category.title.padding(toLength: width, withPad: " ", startingAt: 0)
+            print("  \(title)  \(pad(ByteFormat.string(cache.bytes), 10))")
+        }
+    }
+
     static func volumes(_ result: ScanResult) {
         let accounting = VolumeAccounting()
         guard let breakdown = accounting.breakdown(for: result) else { return }

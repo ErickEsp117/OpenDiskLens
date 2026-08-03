@@ -54,6 +54,38 @@ struct VolumeAccountingTests {
         #expect(sibling.usedBytes != root.usedBytes)
     }
 
+    @Test("every mount has a display name, and it is never a device node or a path")
+    func mountsAreNameable() throws {
+        let mounts = VolumeAccounting().mounts()
+        #expect(!mounts.isEmpty)
+
+        for mount in mounts {
+            // A blank row in a volume picker is unpickable; the fallback exists so
+            // this holds even for the mounts we deliberately refuse to probe.
+            #expect(!mount.displayName.isEmpty, "\(mount.mountPoint) has no name")
+            #expect(!mount.displayName.hasPrefix("/dev/"),
+                    "\(mount.mountPoint) is named after its device node")
+        }
+
+        let root = try #require(mounts.first { $0.mountPoint == "/" })
+        // The startup disk is NOT necessarily called "Macintosh HD" — this machine
+        // boots from an external volume with its own name — so the name must come
+        // from the volume rather than from a default baked into the code.
+        #expect(root.displayName != "/")
+    }
+
+    @Test("a mount that would block is never probed for its name")
+    func skippableMountsAreNotProbed() {
+        // The name of a skippable mount comes from its path, because asking the
+        // volume itself can block for seconds on a stale network mount — the exact
+        // stall MNT_NOWAIT exists to prevent. Verified by shape: the fallback is
+        // always the last path component.
+        for mount in VolumeAccounting().mounts() where mount.isSkippableByDefault {
+            #expect(mount.displayName == VolumeAccounting.fallbackName(mount.mountPoint),
+                    "\(mount.mountPoint) was probed despite being skippable")
+        }
+    }
+
     @Test("autofs and non-browsable mounts are skippable by default")
     func skipClassification() {
         let mounts = VolumeAccounting().mounts()

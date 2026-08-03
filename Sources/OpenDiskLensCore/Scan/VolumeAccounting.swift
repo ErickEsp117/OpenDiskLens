@@ -15,6 +15,17 @@ public struct MountInfo: Sendable, Identifiable, Hashable {
     public let isReadOnly: Bool
     public let isBrowsable: Bool
     public let isAutomounted: Bool
+    /// The name Finder shows, e.g. "Macintosh HD" or "My USB Drive".
+    ///
+    /// Neither of the other two identifiers is presentable: `device` is a node
+    /// like `/dev/disk3s1` and `mountPoint` is a path. Never derived from the
+    /// mount point when the volume itself can be asked — the startup disk is
+    /// mounted at `/` and is not necessarily called "Macintosh HD".
+    public let displayName: String
+    /// Physically inside the Mac, as opposed to a USB / Thunderbolt / SD device.
+    public let isInternal: Bool
+    /// Can be unmounted and unplugged.
+    public let isEjectable: Bool
 
     /// Whether a whole-disk scan should stay out by default.
     ///
@@ -24,6 +35,13 @@ public struct MountInfo: Sendable, Identifiable, Hashable {
     /// usually a second copy of the system (this machine has one at
     /// `/Volumes/Data`), and walking it would count the same bytes twice.
     public var isSkippableByDefault: Bool {
+        Self.isSkippable(fsType: fsType, isAutomounted: isAutomounted, isBrowsable: isBrowsable)
+    }
+
+    /// Split out from `isSkippableByDefault` so `mounts()` can apply the same rule
+    /// *before* it has a value to ask — it decides there whether probing a volume
+    /// for its name is safe. One rule, one place, so the two cannot drift apart.
+    static func isSkippable(fsType: String, isAutomounted: Bool, isBrowsable: Bool) -> Bool {
         if ["nfs", "smbfs", "webdav", "afpfs", "ftp", "autofs", "devfs"].contains(fsType) {
             return true
         }
@@ -86,17 +104,55 @@ public struct VolumeAccounting: Sendable {
         return (0..<Int(count)).map { index in
             var fs = buffer[index]
             let blockSize = Int64(fs.f_bsize)
+            let mountPoint = Self.string(&fs.f_mntonname)
+            let fsType = Self.string(&fs.f_fstypename)
+            let isBrowsable = fs.f_flags & UInt32(MNT_DONTBROWSE) == 0
+            let isAutomounted = fs.f_flags & UInt32(MNT_AUTOMOUNTED) != 0
+
+            // Presentation details come from `URLResourceValues`, which has no
+            // MNT_NOWAIT equivalent: on a stale network mount or an autofs trigger
+            // it blocks for seconds, which is the exact failure the flag above
+            // exists to avoid. Those are precisely the mounts `isSkippable`
+            // rejects, so the probe is gated on it and anything skipped keeps a
+            // name derived from its path instead.
+            let describable = !MountInfo.isSkippable(
+                fsType: fsType, isAutomounted: isAutomounted, isBrowsable: isBrowsable)
+            let described = describable ? Self.describe(mountPoint) : nil
+
             return MountInfo(
-                mountPoint: Self.string(&fs.f_mntonname),
+                mountPoint: mountPoint,
                 device: Self.string(&fs.f_mntfromname),
-                fsType: Self.string(&fs.f_fstypename),
+                fsType: fsType,
                 totalBytes: Int64(fs.f_blocks) * blockSize,
                 freeBytes: Int64(fs.f_bavail) * blockSize,
                 usedBytes: Int64(fs.f_blocks - fs.f_bfree) * blockSize,
                 isReadOnly: fs.f_flags & UInt32(MNT_RDONLY) != 0,
-                isBrowsable: fs.f_flags & UInt32(MNT_DONTBROWSE) == 0,
-                isAutomounted: fs.f_flags & UInt32(MNT_AUTOMOUNTED) != 0)
+                isBrowsable: isBrowsable,
+                isAutomounted: isAutomounted,
+                displayName: described?.name ?? Self.fallbackName(mountPoint),
+                isInternal: described?.isInternal ?? true,
+                isEjectable: described?.isEjectable ?? false)
         }
+    }
+
+    /// Asks a volume how it wants to be described. Blocking — see the call site
+    /// for why this is not run on every mount.
+    private static func describe(
+        _ mountPoint: String
+    ) -> (name: String, isInternal: Bool, isEjectable: Bool)? {
+        guard let values = try? URL(filePath: mountPoint).resourceValues(forKeys: [
+            .volumeNameKey, .volumeIsInternalKey, .volumeIsEjectableKey,
+        ]), let name = values.volumeName, !name.isEmpty else { return nil }
+        // Unknown defaults to internal and non-ejectable: claiming a volume is
+        // removable when we could not tell invites the user to unplug it.
+        return (name, values.volumeIsInternal ?? true, values.volumeIsEjectable ?? false)
+    }
+
+    /// Names a volume we were not willing to ask. "Startup Disk" rather than a
+    /// guess like "Macintosh HD", which is only the default and is wrong on any
+    /// Mac booted from a renamed or external volume.
+    static func fallbackName(_ mountPoint: String) -> String {
+        mountPoint == "/" ? "Startup Disk" : (mountPoint as NSString).lastPathComponent
     }
 
     /// The mount that contains `path`, i.e. the longest matching mount point.

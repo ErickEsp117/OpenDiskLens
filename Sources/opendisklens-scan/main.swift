@@ -112,9 +112,11 @@ if rawArgs.contains("--volumes") { Report.volumes(result) }
 if rawArgs.contains("--categories") { Report.categories(result) }
 if rawArgs.contains("--lists") { Report.smartLists(result, limit: topN) }
 if rawArgs.contains("--duplicates") { Report.duplicates(result, limit: topN) }
+if rawArgs.contains("--dev") { Report.devArtifacts(result, limit: topN) }
 if rawArgs.contains("--all") {
     Report.volumes(result)
     Report.categories(result)
+    Report.devArtifacts(result, limit: topN)
     Report.smartLists(result, limit: topN)
     Report.duplicates(result, limit: topN)
 }

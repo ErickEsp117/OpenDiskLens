@@ -66,7 +66,10 @@ enum Diagnostics {
         case "explorer": .explorer
         case "biggest": .biggestFiles
         case "kind": .byKind
+        case "duplicates": .duplicates
+        case "developer": .developer
         case "apps": .apps
+        case "volumes": .volumes
         case "queue": .queue
         default: nil
         }

@@ -65,6 +65,18 @@ struct Fixture {
         return u
     }
 
+    /// Backdates an item's modification time.
+    ///
+    /// Staleness tests need a tree that looks weeks old without waiting weeks.
+    /// Apply it *after* writing everything underneath — creating an entry inside a
+    /// directory moves that directory's mtime back to now.
+    func backdate(_ relative: String, days: Int) throws {
+        let url = root.appending(path: relative)
+        let when = Date().addingTimeInterval(-Double(days) * 86_400)
+        try FileManager.default.setAttributes([.modificationDate: when],
+                                              ofItemAtPath: url.path(percentEncoded: false))
+    }
+
     func destroy() {
         assertInsideTemp()
         try? FileManager.default.removeItem(at: root)
