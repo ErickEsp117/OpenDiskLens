@@ -183,7 +183,7 @@ already; the story is in the engineering notes.
 make bundle      # compile + assemble + sign build/OpenDiskLens.app
 make run         # launch from the terminal (inherits its Full Disk Access — fast dev loop)
 make run-open    # launch via LaunchServices — the REAL permission path
-make test        # swift-testing suite — 66 tests, 9 suites
+make test        # swift-testing suite — 91 tests, 11 suites
 make verify      # signature check + size budget (2.9 MB against a 15 MB budget)
 make screenshots # regenerate docs/screenshots/
 ```
